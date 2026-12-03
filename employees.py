@@ -12,7 +12,7 @@ def get_employee_numbers():
         employee_numbers = set()
         for line in employee_file:
             employee_number = line.strip()
-            if employee_number and employee_number != ADMIN_ACCESS_CODE:
+            if employee_number:
                 employee_numbers.add(employee_number)
         return employee_numbers
 
@@ -25,9 +25,6 @@ def register_employee(employee_number):
         or not employee_number[3:].isdigit()
     ):
         raise ValueError("Employee numbers must be 7 digits and start with 190.")
-    if employee_number == ADMIN_ACCESS_CODE:
-        raise ValueError("The admin access code cannot be an employee number.")
-
     try:
         employee_numbers = get_employee_numbers()
     except FileNotFoundError:
@@ -43,9 +40,17 @@ def register_employee(employee_number):
 
 def render_employee_management():
     st.subheader("Add an employee number")
+    registration_notice = st.session_state.pop(
+        "employee_registration_notice", None
+    )
+    if registration_notice:
+        st.success(registration_notice)
+
     with st.form("employee_registration_form", clear_on_submit=True):
         employee_number = st.text_input(
-            "Employee number", key="employee_registration_number"
+            "Employee number",
+            key="employee_registration_number",
+            help="Enter a 7-digit number beginning with 190, such as 1903456.",
         )
         access_code = st.text_input(
             "Admin access code",
@@ -65,4 +70,7 @@ def render_employee_management():
             except (OSError, ValueError) as error:
                 st.error(f"Could not register the employee number: {error}")
             else:
-                st.success(f"Employee number {registered_number} added.")
+                st.session_state["employee_registration_notice"] = (
+                    f"Employee number {registered_number} added."
+                )
+                st.rerun()
