@@ -5,6 +5,7 @@ import streamlit as st
 
 
 EMPLOYEE_FILE = Path(__file__).resolve().with_name("employees.txt")
+ADMIN_ACCESS_CODE = "1905749"
 
 
 def get_employee_numbers():
@@ -40,11 +41,22 @@ def register_employee(name):
 def render_employee_management():
     st.subheader("Register an employee")
     with st.form("employee_registration_form", clear_on_submit=True):
-        employee_name = st.text_input("Employee name")
-        submitted = st.form_submit_button("Register employee")
+        employee_name = st.text_input(
+            "Employee name", key="employee_registration_name"
+        )
+        access_code = st.text_input(
+            "Admin access code",
+            type="password",
+            key="employee_admin_access_code",
+        )
+        submitted = st.form_submit_button(
+            "Register employee", key="register_employee_button"
+        )
 
     if submitted:
-        if not employee_name.strip():
+        if access_code != ADMIN_ACCESS_CODE:
+            st.error("Invalid admin access code.")
+        elif not employee_name.strip():
             st.error("Enter an employee name.")
         else:
             try:
@@ -55,14 +67,3 @@ def render_employee_management():
                 st.success(
                     f"{employee_name.strip()}'s employee number is {employee_number}."
                 )
-
-    st.subheader("Registered employee numbers")
-    try:
-        employee_numbers = sorted(get_employee_numbers())
-    except OSError as error:
-        st.error(f"Could not read employee numbers: {error}")
-    else:
-        if employee_numbers:
-            st.write(", ".join(employee_numbers))
-        else:
-            st.info("No employee numbers are registered yet.")
