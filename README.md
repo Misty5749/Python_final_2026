@@ -7,4 +7,4 @@ the order total. Keep one employee number per line; leave the field blank for
 regular pricing. Use the **Employees** tab to register employees. Registration
 requires the admin access code. Employee numbers are
 kept in the roster for discount validation, but the roster is not displayed in
-the app; each newly generated number is shown once after registration.
+the app; each newly added number is shown once after registration.

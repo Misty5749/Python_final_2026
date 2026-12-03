@@ -1,4 +1,3 @@
-import random
 from pathlib import Path
 
 import streamlit as st
@@ -10,39 +9,43 @@ ADMIN_ACCESS_CODE = "1905749"
 
 def get_employee_numbers():
     with EMPLOYEE_FILE.open("r", encoding="utf-8") as employee_file:
-        return {
-            line.strip() for line in employee_file if line.strip()
-        }
+        employee_numbers = set()
+        for line in employee_file:
+            employee_number = line.strip()
+            if employee_number and employee_number != ADMIN_ACCESS_CODE:
+                employee_numbers.add(employee_number)
+        return employee_numbers
 
 
-def register_employee(name):
-    if not name.strip():
-        raise ValueError("Enter an employee name.")
+def register_employee(employee_number):
+    employee_number = employee_number.strip()
+    if (
+        len(employee_number) != 7
+        or not employee_number.startswith("190")
+        or not employee_number[3:].isdigit()
+    ):
+        raise ValueError("Employee numbers must be 7 digits and start with 190.")
+    if employee_number == ADMIN_ACCESS_CODE:
+        raise ValueError("The admin access code cannot be an employee number.")
 
     try:
         employee_numbers = get_employee_numbers()
     except FileNotFoundError:
         employee_numbers = set()
 
-    available_numbers = [
-        f"190{number:04d}"
-        for number in range(1000, 10000)
-        if f"190{number:04d}" not in employee_numbers
-    ]
-    if not available_numbers:
-        raise RuntimeError("No employee numbers are available.")
+    if employee_number in employee_numbers:
+        raise ValueError("That employee number is already registered.")
 
-    employee_number = random.choice(available_numbers)
     with EMPLOYEE_FILE.open("a", encoding="utf-8") as employee_file:
         employee_file.write(f"{employee_number}\n")
     return employee_number
 
 
 def render_employee_management():
-    st.subheader("Register an employee")
+    st.subheader("Add an employee number")
     with st.form("employee_registration_form", clear_on_submit=True):
-        employee_name = st.text_input(
-            "Employee name", key="employee_registration_name"
+        employee_number = st.text_input(
+            "Employee number", key="employee_registration_number"
         )
         access_code = st.text_input(
             "Admin access code",
@@ -56,14 +59,10 @@ def render_employee_management():
     if submitted:
         if access_code != ADMIN_ACCESS_CODE:
             st.error("Invalid admin access code.")
-        elif not employee_name.strip():
-            st.error("Enter an employee name.")
         else:
             try:
-                employee_number = register_employee(employee_name)
-            except (OSError, RuntimeError) as error:
-                st.error(f"Could not register the employee: {error}")
+                registered_number = register_employee(employee_number)
+            except (OSError, ValueError) as error:
+                st.error(f"Could not register the employee number: {error}")
             else:
-                st.success(
-                    f"{employee_name.strip()}'s employee number is {employee_number}."
-                )
+                st.success(f"Employee number {registered_number} added.")
