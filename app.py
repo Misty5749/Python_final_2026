@@ -6,6 +6,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from employees import get_employee_numbers, render_employee_management
+
 PROJECT_DIR = Path(__file__).resolve().parent
 MENU_FILE = PROJECT_DIR / "menu.txt"
 ORDERS_FILE = PROJECT_DIR / "orders.csv"
@@ -103,6 +105,7 @@ except ValueError:
 
 default_order_draft = {
     "customer_name": "",
+    "employee_number": "",
     "size": sizes[0],
     "flavor": flavors[0],
     "mix_level": mix_levels[0],
@@ -113,6 +116,7 @@ if "order_draft" not in st.session_state:
 
 widget_fields = {
     "pos_customer_name": "customer_name",
+    "pos_employee_number": "employee_number",
     "pos_size": "size",
     "pos_flavor": "flavor",
     "pos_mix_level": "mix_level",
@@ -161,13 +165,25 @@ for widget_key, draft_key in widget_fields.items():
     if widget_key not in st.session_state:
         st.session_state[widget_key] = st.session_state["order_draft"][draft_key]
 
+try:
+    employee_numbers = get_employee_numbers()
+    employee_file_error = None
+except OSError as error:
+    employee_numbers = set()
+    employee_file_error = error
+
 st.title("Bober Custard POS")
 st.caption("Create completed orders and review the order history.")
-order_tab, history_tab = st.tabs(["New Order", "Order History"])
+order_tab, history_tab, employee_tab = st.tabs(
+    ["New Order", "Order History", "Employees"]
+)
 
 with order_tab:
     st.subheader("Build a custard order")
     customer_name = st.text_input("Customer name", key="pos_customer_name")
+    employee_number = st.text_input(
+        "Employee number (optional)", key="pos_employee_number"
+    ).strip()
     size_columns = st.columns(3)
     with size_columns[0]:
         selected_size = st.selectbox("Size", sizes, key="pos_size")
@@ -180,11 +196,30 @@ with order_tab:
     order_draft.update(
         {
             "customer_name": customer_name,
+            "employee_number": employee_number,
             "size": selected_size,
             "flavor": selected_flavor,
             "mix_level": selected_mix_level,
         }
     )
+    subtotal = prices_by_size[selected_size] + max(
+        0, len(order_draft["toppings"]) - 2
+    )
+    has_employee_discount = bool(
+        employee_number and employee_number in employee_numbers
+    )
+    if employee_number and employee_file_error:
+        st.error(f"Could not read employee numbers: {employee_file_error}")
+    elif employee_number and has_employee_discount:
+        st.success("Valid employee number: 50% discount applied.")
+    elif employee_number:
+        st.error(
+            "Employee number not found. Clear the field to continue without a discount."
+        )
+    discounted_total = subtotal * (0.5 if has_employee_discount else 1)
+    if has_employee_discount:
+        st.caption(f"Subtotal: ${subtotal:.2f} | Employee discount: 50%")
+    st.markdown(f"**Total: ${discounted_total:.2f}**")
     topping_summary = ", ".join(order_draft["toppings"])
     st.caption(f"Toppings: {topping_summary or 'Plain'}")
 
@@ -201,7 +236,11 @@ with order_tab:
         st.rerun()
 
     if submitted:
-        if not customer_name.strip():
+        if employee_number and employee_file_error:
+            st.error(f"Could not verify the employee number: {employee_file_error}")
+        elif employee_number and not has_employee_discount:
+            st.error("Enter a registered employee number or clear the field.")
+        elif not customer_name.strip():
             st.error("Enter a customer name to complete the order.")
         else:
             try:
@@ -225,9 +264,7 @@ with order_tab:
                     st.error("All order numbers from 1 to 99 are in use.")
                 else:
                     order_number = random.choice(available_numbers)
-                    total = prices_by_size[selected_size] + max(
-                        0, len(order_draft["toppings"]) - 2
-                    )
+                    total = discounted_total
                     order = {
                         "order_number": f"{order_number:02d}",
                         "completed_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -323,3 +360,6 @@ with history_tab:
             selected_rows = table_selection.selection.rows
             if selected_rows and selected_rows[0] < len(filtered_orders):
                 show_ticket(filtered_orders[selected_rows[0]])
+
+with employee_tab:
+    render_employee_management()
